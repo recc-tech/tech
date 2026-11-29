@@ -25,8 +25,8 @@
 					]
 				},
 				{
-					"name": "stop_vMix_MultiCorder",
-					"description": "In vMix, stop the MultiCorder recording (at the bottom of the screen)",
+					"name": "check_vMix_MultiCorder",
+					"description": "In vMix, check that the MultiCorder recording has stopped (at the bottom of the screen)",
 					"prerequisites": [
 						"stop_broadcast_on_BoxCast"
 					]
@@ -133,8 +133,8 @@
 							]
 						},
 						{
-							"name": "share_MultiCorder_with_Dei",
-							"description": "Share the MultiCorder recording with Dei. [[url|https://github.com/recc-tech/tech/wiki/vMix-MultiCorder-Settings#sharing-with-david|More details]].",
+							"name": "share_MultiCorder_with_David",
+							"description": "Share the MultiCorder recording with David. [[url|https://github.com/recc-tech/tech/wiki/vMix-MultiCorder-Settings#sharing-with-david|More details]].",
 							"prerequisites": [
 								"upload_MultiCorder_recording"
 							]

@@ -23,8 +23,8 @@
 					]
 				},
 				{
-					"name": "check_BoxCast_events",
-					"description": "Check that both events on BoxCast are set up properly. [[url|https://github.com/recc-tech/tech/wiki/Creating-Live-Events-on-BoxCast|More details]].",
+					"name": "check_BoxCast_event",
+					"description": "Check that the BoxCast event is set up properly. [[url|https://github.com/recc-tech/tech/wiki/Creating-Live-Events-on-BoxCast|More details]].",
 					"prerequisites": [
 						"turn_everything_on"
 					]
@@ -60,7 +60,7 @@
 					"subtasks": [
 						{
 							"name": "download_assets",
-							"description": "([[styled|emph|NOTE: If this task failed due to missing assets and you want to continue anyway, try running the standalone \"Download Assets\" script.]]) Download the livestream announcements video and any other new assets (e.g., new bumper videos, new announcement slides). Move the announcements video to %{folder.assets_by_service}%. Move the other new assets to %{folder.assets_by_type}%."
+							"description": "([[styled|emph|NOTE: If this task failed due to missing assets and you want to continue anyway, try running the standalone \"Download Assets\" script.]]) Download the livestream announcements video and move it to %{folder.assets_by_service}%."
 						},
 						{
 							"name": "import_livestream_announcements_video",
