@@ -330,24 +330,43 @@ class TkMessenger(InputMessenger):
 
     def input_bool(self, prompt: str, title: str = "") -> bool:
         """Ask the user a yes/no question."""
-        w = None
-        try:
-            w = YesNoDialog(
-                self._tk,
-                title=title,
-                prompt=prompt,
-                default_answer="no",
-                background=self._background,
-                foreground=self._foreground,
-                font=_NORMAL_FONT,
-                padx=10,
-                pady=10,
-            )
-            _position_toplevel(self._tk, w)
-            return w.wait_for_answer()
-        finally:
-            if w:
-                w.destroy()
+
+        def do_input_bool(submit_event: Optional[threading.Event]) -> bool:
+            w = None
+            try:
+                w = YesNoDialog(
+                    self._tk,
+                    title=title,
+                    prompt=prompt,
+                    default_answer="no",
+                    background=self._background,
+                    foreground=self._foreground,
+                    font=_NORMAL_FONT,
+                    padx=10,
+                    pady=10,
+                )
+                _position_toplevel(self._tk, w)
+                return w.wait_for_answer()
+            finally:
+                if submit_event:
+                    submit_event.set()
+                if w:
+                    w.destroy()
+
+        if threading.current_thread() is threading.main_thread():
+            return do_input_bool(submit_event=None)
+        else:
+            choice: Optional[bool] = None
+            submit_event = threading.Event()
+
+            def task() -> None:
+                nonlocal choice
+                choice = do_input_bool(submit_event)
+
+            self._queue.put(_GuiTask(task, update_scrollregion=False))
+            self._tk.event_generate(self._QUEUE_EVENT)
+            self._wait_and_clear_event(submit_event)
+            return choice or False
 
     def input_from_list(
         self, choices: List[ListChoice[T]], prompt: str, title: str = ""

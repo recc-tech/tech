@@ -1,4 +1,4 @@
-usage: download_pco_assets [-h] [--dry-run] [--home-dir HOME_DIR]
+usage: download_pco_assets [-h] [--dry-run] [--delete] [--home-dir HOME_DIR]
                            [--date DATE] [--auto-close] [--no-run]
                            [--auto AUTO]
 
@@ -9,6 +9,8 @@ options:
   -h, --help           show this help message and exit
   --dry-run            Detect available assets without actually downloading
                        any. (default: False)
+  --delete             Delete outdated assets before downloading new ones.
+                       (default: False)
 
 RECC common arguments:
   --home-dir HOME_DIR  The home directory. (default: None)

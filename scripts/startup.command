@@ -16,7 +16,7 @@ function main {
 	python3 manage_config.py activate --profile foh
 	./update_scripts.command
 	./launch_apps.command         --auto-close &
-	./download_pco_assets.command --auto-close &
+	./download_pco_assets.command --auto-close --delete &
 	./summarize_plan.command      --auto-close &
 }
 export -f main

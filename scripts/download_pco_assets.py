@@ -1,5 +1,8 @@
+import re
 import sys
 from argparse import ArgumentParser, Namespace
+from datetime import date
+from pathlib import Path
 from typing import Callable, Literal, Optional
 
 import autochecklist
@@ -17,6 +20,7 @@ class DownloadAssetsArgs(ReccArgs):
     def __init__(self, args: Namespace, error: Callable[[str], None]) -> None:
         super().__init__(args, error)
         self.dry_run: bool = args.dry_run
+        self.delete: bool = args.delete
 
     @classmethod
     def set_up_parser(cls, parser: ArgumentParser) -> None:
@@ -24,6 +28,11 @@ class DownloadAssetsArgs(ReccArgs):
             "--dry-run",
             action="store_true",
             help="Detect available assets without actually downloading any.",
+        )
+        parser.add_argument(
+            "--delete",
+            action="store_true",
+            help="Delete outdated assets before downloading new ones.",
         )
         return super().set_up_parser(parser)
 
@@ -68,6 +77,55 @@ class DownloadAssetsConfig(Config):
         return "warn"
 
 
+def delete_old_videos(
+    args: DownloadAssetsArgs, config: Config, messenger: Messenger
+) -> None:
+    if not args.delete:
+        messenger.log_status(
+            TaskStatus.SKIPPED,
+            "Use the --delete command-line argument to enable this step.",
+        )
+        return
+
+    def is_past(p: Path) -> bool:
+        pattern = "([0-9]{4})-(0[1-9]|1[0-2])-([0-3][0-9])"
+        m = re.search(pattern, p.name)
+        if not m:
+            return False
+        try:
+            year = int(m[1])
+            month = int(m[2])
+            day = int(m[3])
+            d = date(year, month, day)
+        except:
+            return False
+        return d < config.start_time.date()
+
+    messenger.log_status(TaskStatus.RUNNING, "Looking for files to delete")
+    d = "[0-9]"
+    pattern = f"*{d}{d}{d}{d}-{d}{d}-{d}{d}*"
+    candidates = config.assets_by_service_dir.glob(pattern)
+    candidates = [p for p in candidates if p.is_file() and is_past(p)]
+    if not candidates:
+        messenger.log_status(TaskStatus.DONE, "Nothing found to delete")
+        return
+    file_or_files = "file" if len(candidates) == 1 else "files"
+    messenger.log_status(
+        TaskStatus.RUNNING,
+        f"Waiting for confirmation to delete {len(candidates)} {file_or_files}",
+    )
+    candidate_names = ", ".join(sorted([p.name for p in candidates]))
+    ok = messenger.input_bool(
+        prompt=f"Delete the following files? {candidate_names}",
+        title=f"Delete {len(candidates)} {file_or_files}?",
+    )
+    if not ok:
+        raise ValueError(f"User declined to delete {file_or_files}")
+    for p in candidates:
+        p.unlink()
+    messenger.log_status(TaskStatus.DONE, f"Deleted {len(candidates)} old files")
+
+
 def download_PCO_assets(
     args: DownloadAssetsArgs,
     config: DownloadAssetsConfig,
@@ -95,12 +153,24 @@ def download_PCO_assets(
 
 
 def main(
-    args: DownloadAssetsArgs, config: DownloadAssetsConfig, dep: ReccDependencyProvider
+    args: DownloadAssetsArgs,
+    config: DownloadAssetsConfig,
+    dep: ReccDependencyProvider,
 ) -> None:
     tasks = TaskModel(
-        name="download_PCO_assets",
-        description="Failed to download assets.",
-        only_auto=True,
+        name="main",
+        subtasks=[
+            TaskModel(
+                name="delete_old_videos",
+                description=f"Delete outdated videos from {config.assets_by_service_dir.as_posix()}.",
+            ),
+            TaskModel(
+                name="download_PCO_assets",
+                description="Failed to download assets.",
+                only_auto=True,
+                prerequisites={"delete_old_videos"},
+            ),
+        ],
     )
     autochecklist.run(
         args=args,
