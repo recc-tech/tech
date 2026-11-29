@@ -20,6 +20,7 @@ class DownloadAssetsArgs(ReccArgs):
     def __init__(self, args: Namespace, error: Callable[[str], None]) -> None:
         super().__init__(args, error)
         self.dry_run: bool = args.dry_run
+        self.delete: bool = args.delete
 
     @classmethod
     def set_up_parser(cls, parser: ArgumentParser) -> None:
@@ -27,6 +28,11 @@ class DownloadAssetsArgs(ReccArgs):
             "--dry-run",
             action="store_true",
             help="Detect available assets without actually downloading any.",
+        )
+        parser.add_argument(
+            "--delete",
+            action="store_true",
+            help="Delete outdated assets before downloading new ones.",
         )
         return super().set_up_parser(parser)
 
@@ -71,7 +77,16 @@ class DownloadAssetsConfig(Config):
         return "warn"
 
 
-def delete_old_videos(config: Config, messenger: Messenger) -> None:
+def delete_old_videos(
+    args: DownloadAssetsArgs, config: Config, messenger: Messenger
+) -> None:
+    if not args.delete:
+        messenger.log_status(
+            TaskStatus.SKIPPED,
+            "Use the --delete command-line argument to enable this step.",
+        )
+        return
+
     def is_past(p: Path) -> bool:
         pattern = "([0-9]{4})-(0[1-9]|1[0-2])-([0-3][0-9])"
         m = re.search(pattern, p.name)
