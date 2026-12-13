@@ -1,4 +1,5 @@
 import re
+import shutil
 import sys
 from argparse import ArgumentParser, Namespace
 from datetime import date
@@ -80,26 +81,32 @@ class DownloadAssetsConfig(Config):
 def delete_old_videos(
     args: DownloadAssetsArgs, config: Config, messenger: Messenger
 ) -> None:
+    def extract_date(name: str) -> Optional[date]:
+        pattern = "([0-9]{4})-(0[1-9]|1[0-2])-([0-3][0-9])"
+        m = re.search(pattern, name)
+        if not m:
+            return None
+        try:
+            year = int(m[1])
+            month = int(m[2])
+            day = int(m[3])
+            return date(year, month, day)
+        except:
+            return None
+
+    def is_past(p: Path) -> bool:
+        d = extract_date(p.name)
+        return d is not None and d < config.start_time.date()
+
+    def sorted_by_date(names: list[str]) -> list[str]:
+        return sorted(names, key=lambda name: extract_date(name) or name)
+
     if not args.delete:
         messenger.log_status(
             TaskStatus.SKIPPED,
             "Use the --delete command-line argument to enable this step.",
         )
         return
-
-    def is_past(p: Path) -> bool:
-        pattern = "([0-9]{4})-(0[1-9]|1[0-2])-([0-3][0-9])"
-        m = re.search(pattern, p.name)
-        if not m:
-            return False
-        try:
-            year = int(m[1])
-            month = int(m[2])
-            day = int(m[3])
-            d = date(year, month, day)
-        except:
-            return False
-        return d < config.start_time.date()
 
     messenger.log_status(TaskStatus.RUNNING, "Looking for files to delete")
     d = "[0-9]"
@@ -114,16 +121,21 @@ def delete_old_videos(
         TaskStatus.RUNNING,
         f"Waiting for confirmation to delete {len(candidates)} {file_or_files}",
     )
-    candidate_names = ", ".join(sorted([p.name for p in candidates]))
+    candidate_names = ",\n".join(sorted_by_date([p.name for p in candidates]))
     ok = messenger.input_bool(
-        prompt=f"Delete the following files? {candidate_names}",
+        prompt=f"Delete the following files?\n\n{candidate_names}",
         title=f"Delete {len(candidates)} {file_or_files}?",
     )
     if not ok:
         raise ValueError(f"User declined to delete {file_or_files}")
     for p in candidates:
-        p.unlink()
-    messenger.log_status(TaskStatus.DONE, f"Deleted {len(candidates)} old files")
+        dest = config.archived_assets_dir.joinpath(p.name)
+        if not dest.parent.exists():
+            dest.parent.mkdir()
+        shutil.move(src=p, dst=dest)
+    messenger.log_status(
+        TaskStatus.DONE, f"Deleted {len(candidates)} old {file_or_files}"
+    )
 
 
 def download_PCO_assets(
