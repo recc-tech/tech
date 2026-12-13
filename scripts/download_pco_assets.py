@@ -1,4 +1,5 @@
 import re
+import shutil
 import sys
 from argparse import ArgumentParser, Namespace
 from datetime import date
@@ -131,7 +132,7 @@ def delete_old_videos(
         dest = config.archived_assets_dir.joinpath(p.name)
         if not dest.parent.exists():
             dest.parent.mkdir()
-        p.move(dest)
+        shutil.move(src=p, dst=dest)
     messenger.log_status(
         TaskStatus.DONE, f"Deleted {len(candidates)} old {file_or_files}"
     )
