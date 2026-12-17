@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ctypes
 import platform
+import queue
 import subprocess
 import sys
 import threading
@@ -42,11 +43,11 @@ _ITALIC_FONT = f"{_NORMAL_FONT} italic"
 _BOLD_FONT = f"{_NORMAL_FONT} bold"
 _H2_FONT = "Calibri 18 bold"
 
+_DELAY = 50  # ms
+
 
 class TkMessenger(InputMessenger):
     """Tkinter-based user interface."""
-
-    _QUEUE_EVENT = "<<TaskQueued>>"
 
     def __init__(
         self,
@@ -91,6 +92,7 @@ class TkMessenger(InputMessenger):
         try:
             self._create_gui()
             self._tk.after(0, lambda: self._start_event.set())
+            self._tk.after(_DELAY, self._handle_queued_task)
             self._tk.mainloop()
         finally:
             # Release all waiting threads so they can exit cleanly
@@ -101,12 +103,18 @@ class TkMessenger(InputMessenger):
 
     def _handle_queued_task(self) -> None:
         try:
-            task = self._queue.get()
-            task.run()
-            if task.update_scrollregion:
-                self._handle_update_scrollregion()
+            while True:
+                # Keep going until the queue is empty. Why wait if a task is already there?
+                task = self._queue.get(block=False)
+                task.run()
+                if task.update_scrollregion:
+                    self._handle_update_scrollregion()
+        except queue.Empty:
+            pass
         except Exception as e:
             print(f"Exception in custom event handler: {e}", file=sys.stderr)
+        finally:
+            self._tk.after(_DELAY, self._handle_queued_task)
 
     def wait_for_start(self) -> None:
         """Wait until the GUI has appeared and the main loop has started."""
@@ -186,7 +194,6 @@ class TkMessenger(InputMessenger):
             )
 
         self._queue.put(_GuiTask(do_log_status, update_scrollregion=True))
-        self._tk.event_generate(self._QUEUE_EVENT)
 
     def log_problem(self, task_name: str, level: ProblemLevel, message: str) -> None:
         """Report that a problem has occurred."""
@@ -200,7 +207,6 @@ class TkMessenger(InputMessenger):
             self._problems_grid.add_row(task_name, level, message)
 
         self._queue.put(_GuiTask(do_log_problem, update_scrollregion=True))
-        self._tk.event_generate(self._QUEUE_EVENT)
 
     def input(
         self,
@@ -276,7 +282,6 @@ class TkMessenger(InputMessenger):
         parser_by_key = {key: p.parser for key, p in params.items()}
 
         self._queue.put(_GuiTask(create_input_dialog, update_scrollregion=False))
-        self._tk.event_generate(self._QUEUE_EVENT)
         try:
             while True:
                 self._wait_and_clear_event(submit_event)
@@ -285,7 +290,6 @@ class TkMessenger(InputMessenger):
                 self._queue.put(
                     _GuiTask(freeze_and_read_input_dialog, update_scrollregion=False)
                 )
-                self._tk.event_generate(self._QUEUE_EVENT)
                 self._wait_and_clear_event(dialog_frozen_event)
                 # In case the user clicked twice before the dialog was frozen
                 submit_event.clear()
@@ -303,11 +307,9 @@ class TkMessenger(InputMessenger):
                             update_scrollregion=False,
                         )
                     )
-                    self._tk.event_generate(self._QUEUE_EVENT)
             return output_by_key
         finally:
             self._queue.put(_GuiTask(hide_input_dialog, update_scrollregion=False))
-            self._tk.event_generate(self._QUEUE_EVENT)
 
     def _parse_inputs(
         self,
@@ -364,7 +366,6 @@ class TkMessenger(InputMessenger):
                 choice = do_input_bool(submit_event)
 
             self._queue.put(_GuiTask(task, update_scrollregion=False))
-            self._tk.event_generate(self._QUEUE_EVENT)
             self._wait_and_clear_event(submit_event)
             return choice or False
 
@@ -397,7 +398,6 @@ class TkMessenger(InputMessenger):
                     w.destroy()
 
         self._queue.put(_GuiTask(create_dialog, update_scrollregion=False))
-        self._tk.event_generate(self._QUEUE_EVENT)
 
         self._wait_and_clear_event(submit_event)
         return choice
@@ -427,7 +427,6 @@ class TkMessenger(InputMessenger):
                 submit_event.set()
 
         self._queue.put(_GuiTask(create_dialog, update_scrollregion=False))
-        self._tk.event_generate(self._QUEUE_EVENT)
 
         self._wait_and_clear_event(submit_event)
         return choice
@@ -496,10 +495,8 @@ class TkMessenger(InputMessenger):
             self._action_items_section.delete_row(actual_index)
 
         self._queue.put(_GuiTask(do_add_action_item, update_scrollregion=True))
-        self._tk.event_generate(self._QUEUE_EVENT)
         self._wait_and_clear_event(click_event)
         self._queue.put(_GuiTask(do_remove_action_item, update_scrollregion=True))
-        self._tk.event_generate(self._QUEUE_EVENT)
 
         # Response should always be set here because the button click handlers
         # set it, but set a default just in case. Default to DONE rather than
@@ -517,7 +514,6 @@ class TkMessenger(InputMessenger):
             self._task_statuses_grid.upsert_command(task_name, command_name, callback)
 
         self._queue.put(_GuiTask(do_add_command, update_scrollregion=False))
-        self._tk.event_generate(self._QUEUE_EVENT)
 
     def remove_command(self, task_name: str, command_name: str) -> None:
         """Remove a previously-added task-specific command."""
@@ -526,7 +522,6 @@ class TkMessenger(InputMessenger):
             self._task_statuses_grid.remove_command(task_name, command_name)
 
         self._queue.put(_GuiTask(do_remove_command, update_scrollregion=False))
-        self._tk.event_generate(self._QUEUE_EVENT)
 
     def create_progress_bar(
         self, display_name: str, max_value: float, units: str
@@ -614,7 +609,6 @@ class TkMessenger(InputMessenger):
             font=_NORMAL_FONT,
         )
         self._tk.bind_all(sequence="<Button-3>", func=self._show_right_click_menu)
-        self._tk.bind_all(self._QUEUE_EVENT, func=lambda _: self._handle_queued_task())
 
         # -------------------- Style --------------------
 
@@ -734,7 +728,6 @@ class TkMessenger(InputMessenger):
 
         def show_task_statuses() -> None:
             self._queue.put(_GuiTask(do_show_task_statuses, update_scrollregion=True))
-            self._tk.event_generate(self._QUEUE_EVENT)
 
         def do_show_task_statuses() -> None:
             self._task_statuses_grid.grid()
@@ -744,7 +737,6 @@ class TkMessenger(InputMessenger):
 
         def hide_task_statuses() -> None:
             self._queue.put(_GuiTask(do_hide_task_statuses, update_scrollregion=True))
-            self._tk.event_generate(self._QUEUE_EVENT)
 
         def do_hide_task_statuses() -> None:
             self._task_statuses_grid.grid_remove()
