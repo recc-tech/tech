@@ -333,7 +333,11 @@ class TkMessenger(InputMessenger):
     def input_bool(self, prompt: str, title: str = "") -> bool:
         """Ask the user a yes/no question."""
 
-        def do_input_bool(submit_event: Optional[threading.Event]) -> bool:
+        choice: Optional[bool] = None
+        submit_event = threading.Event()
+
+        def do_input_bool() -> None:
+            nonlocal choice
             w = None
             try:
                 w = YesNoDialog(
@@ -348,26 +352,23 @@ class TkMessenger(InputMessenger):
                     pady=10,
                 )
                 _position_toplevel(self._tk, w)
-                return w.wait_for_answer()
+                choice = w.wait_for_answer()
             finally:
-                if submit_event:
-                    submit_event.set()
+                submit_event.set()
                 if w:
                     w.destroy()
 
         if threading.current_thread() is threading.main_thread():
-            return do_input_bool(submit_event=None)
+            do_input_bool()
         else:
-            choice: Optional[bool] = None
-            submit_event = threading.Event()
+            # Switch to main thread
+            self._queue.put(_GuiTask(do_input_bool, update_scrollregion=False))
 
-            def task() -> None:
-                nonlocal choice
-                choice = do_input_bool(submit_event)
-
-            self._queue.put(_GuiTask(task, update_scrollregion=False))
-            self._wait_and_clear_event(submit_event)
-            return choice or False
+        self._wait_and_clear_event(submit_event)
+        if choice is None:
+            print(f"WARNING: missing choice")
+            choice = False
+        return choice
 
     def input_from_list(
         self, choices: List[ListChoice[T]], prompt: str, title: str = ""
