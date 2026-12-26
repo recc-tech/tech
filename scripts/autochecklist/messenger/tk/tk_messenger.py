@@ -364,7 +364,10 @@ class TkMessenger(InputMessenger):
             # Switch to main thread
             self._queue.put(_GuiTask(do_input_bool, update_scrollregion=False))
 
-        self._wait_and_clear_event(submit_event)
+        try:
+            self._wait_and_clear_event(submit_event)
+        except KeyboardInterrupt:
+            choice = False
         if choice is None:
             print(f"WARNING: missing choice")
             choice = False

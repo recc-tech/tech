@@ -20,6 +20,10 @@ class YesNoDialog(Toplevel):
     ):
         super().__init__(tk, background=background, padx=padx, pady=pady)
 
+        width = tk.winfo_width() // 3
+        height = tk.winfo_height() // 3
+        self.geometry(f"{width}x{height}")
+
         self._is_destroyed = False
         # This may be called from the main thread, so use IntVar and
         # wait_variable() rather than threading.Event() and event.wait().
