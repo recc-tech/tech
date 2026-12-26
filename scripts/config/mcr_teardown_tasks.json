@@ -144,20 +144,11 @@
 			]
 		},
 		{
-			"name": "handle_outdated_assets",
+			"name": "delete_outdated_PCO_assets",
 			"prerequisites": [
 				"stop_broadcast"
 			],
-			"subtasks": [
-				{
-					"name": "delete_outdated_PCO_assets",
-					"description": "On [[url|https://services.planningcenteronline.com/files|the \"Files\" page]] on Planning Center, delete outdated assets. [[url|https://github.com/recc-tech/tech/wiki/Deleting-Outdated-Assets-on-Planning-Center-Online|More details]]."
-				},
-				{
-					"name": "archive_outdated_local_assets",
-					"description": "If you have time, clear out outdated files. For each outdated file, close the input in vMix and move the file to %{folder.archived_assets}%."
-				}
-			]
+			"description": "On [[url|https://services.planningcenteronline.com/files|the \"Files\" page]] on Planning Center, delete outdated assets. [[url|https://github.com/recc-tech/tech/wiki/Deleting-Outdated-Assets-on-Planning-Center-Online|More details]]."
 		},
 		{
 			"name": "turn_everything_off",
@@ -167,9 +158,6 @@
 			"subtasks": [
 				{
 					"name": "close_vMix",
-					"prerequisites": [
-						"archive_outdated_local_assets"
-					],
 					"description": "Save this week's preset and close vMix."
 				},
 				{
@@ -194,7 +182,7 @@
 			"name": "check_GitHub_checklist",
 			"prerequisites": [
 				"main_tasks",
-				"handle_outdated_assets",
+				"delete_outdated_PCO_assets",
 				"turn_everything_off"
 			],
 			"description": "Double-check that all tasks (especially automatic ones) have been completed properly using the checklist on GitHub: [[url|https://github.com/recc-tech/tech/issues]]."
